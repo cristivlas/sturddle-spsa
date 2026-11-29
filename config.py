@@ -5,6 +5,10 @@ from dataclasses import dataclass, field, asdict, MISSING
 from typing import Any, Dict, Optional
 
 
+def _from_known_fields(cls, d: dict):
+    return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+
+
 @dataclass
 class Parameter:
     """Lakas-compatible tunable parameter."""
@@ -233,7 +237,7 @@ class WorkerConfig:
     def from_json(cls, path: str) -> "WorkerConfig":
         with open(path) as f:
             d = json.load(f)
-        return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+        return _from_known_fields(cls, d)
 
 
 @dataclass
@@ -250,7 +254,7 @@ class WorkItem:
 
     @classmethod
     def from_dict(cls, d: dict) -> "WorkItem":
-        return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+        return _from_known_fields(cls, d)
 
 
 @dataclass
@@ -278,4 +282,4 @@ class WorkResult:
 
     @classmethod
     def from_dict(cls, d: dict) -> "WorkResult":
-        return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+        return _from_known_fields(cls, d)
