@@ -940,6 +940,8 @@ class CoordinatorState:
 class CoordinatorHandler(BaseHTTPRequestHandler):
     coordinator: CoordinatorState  # set before the server starts
     chart_js: str = ""
+    theme_css: str = ""
+    theme_js: str = ""
     static_dir: str = ""
 
     def log_message(self, format, *args):
@@ -1013,6 +1015,8 @@ class CoordinatorHandler(BaseHTTPRequestHandler):
         )
         return dashboard_template.format(
             version=VERSION,
+            theme_css=self.theme_css,
+            theme_js=self.theme_js,
             chart_js=self.chart_js,
             status_color=status_color,
             status_text=status_text,
@@ -1057,6 +1061,8 @@ class CoordinatorHandler(BaseHTTPRequestHandler):
 
         return template.format(
             version=VERSION,
+            theme_css=self.theme_css,
+            theme_js=self.theme_js,
             chart_js=self.chart_js,
             history_json=history_json,
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -1097,6 +1103,8 @@ class CoordinatorHandler(BaseHTTPRequestHandler):
 
         return template.format(
             version=VERSION,
+            theme_css=self.theme_css,
+            theme_js=self.theme_js,
             log_data_json=log_data_json,
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
         )
@@ -1245,6 +1253,9 @@ def main():
     if chart_js_path.exists():
         with open(chart_js_path) as f:
             CoordinatorHandler.chart_js = f.read()
+
+    CoordinatorHandler.theme_css = (spsa_dir / "theme.css").read_text()
+    CoordinatorHandler.theme_js = (spsa_dir / "theme.js").read_text()
 
     if getattr(config, "static_dir", ""):
         CoordinatorHandler.static_dir = config.static_dir

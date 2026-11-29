@@ -6,7 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
-        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+        {theme_css}
         :root {{
             --accent-start: #667eea;
             --accent-end: #764ba2;
@@ -59,7 +59,7 @@
             min-height: 100vh;
             padding: 12px;
             transition: background 1s ease;
-            /* page chrome is not selectable; .log-line-content opts back in */
+            /* chrome not selectable, .log-line-content opts back in */
             -webkit-user-select: none;
             user-select: none;
         }}
@@ -84,45 +84,6 @@
             align-items: center;
             flex-shrink: 0;
             transition: background 1s ease;
-        }}
-        .header h1 {{
-            font-size: 18px;
-            font-weight: 700;
-        }}
-        .theme-toggle {{
-            display: inline-flex;
-            align-items: center;
-            font-size: 0;
-            line-height: 0;
-        }}
-        .theme-toggle > span {{
-            font-size: 11px;
-            padding: 4px 8px;
-            cursor: pointer;
-            border: 1px solid rgba(255,255,255,0.4);
-            border-left-width: 0;
-            color: rgba(255,255,255,0.75);
-            font-weight: 600;
-            letter-spacing: 0;
-            text-transform: none;
-            user-select: none;
-            background: rgba(0,0,0,0.18);
-            line-height: 1;
-        }}
-        .theme-toggle > span:first-child {{
-            border-left-width: 1px;
-            border-radius: 4px 0 0 4px;
-        }}
-        .theme-toggle > span:last-child {{
-            border-radius: 0 4px 4px 0;
-        }}
-        .theme-toggle > span.active {{
-            background: rgba(0,0,0,0.35);
-            color: #fff;
-        }}
-        .header-buttons {{
-            display: flex;
-            gap: 8px;
         }}
         .status-badge {{
             background: rgba(0,0,0,0.25);
@@ -326,66 +287,7 @@
             .theme-toggle > span[data-mode="dark"]::before {{ content: '\263E'; }}
         }}
     </style>
-    <!-- time-of-day theme, same in all three templates -->
-    <script>
-        var forceHour = null;
-        function applyTimeTheme() {{
-            var h = (forceHour !== null) ? forceHour : new Date().getHours();
-            var s, e;
-            if      (h >= 6  && h < 12) {{ s = '#5ba0b5'; e = '#82c4d8'; }}
-            else if (h >= 12 && h < 18) {{ s = '#667eea'; e = '#764ba2'; }}
-            else if (h >= 18 && h < 22) {{ s = '#c0766d'; e = '#8e6399'; }}
-            else                        {{ s = '#3d4f7c'; e = '#1a1a2e'; }}
-            document.documentElement.style.setProperty('--accent-start', s);
-            document.documentElement.style.setProperty('--accent-end', e);
-        }}
-        applyTimeTheme();
-        setInterval(applyTimeTheme, 3600000);
-        // Shift+T cycles the time-of-day theme (debug)
-        document.addEventListener('keydown', function(ev) {{
-            if (ev.key !== 'T' || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-            var t = ev.target;
-            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-            var cycle = [null, 6, 12, 18, 0];
-            var i = cycle.indexOf(forceHour);
-            forceHour = cycle[(i + 1) % cycle.length];
-            console.log('[theme] forceHour =', forceHour);
-            applyTimeTheme();
-            ev.preventDefault();
-        }});
-
-        // dark mode: auto, light or dark
-        function currentThemeMode() {{ return localStorage.getItem('themeMode') || 'auto'; }}
-        function resolvedTheme() {{
-            var m = currentThemeMode();
-            if (m === 'light' || m === 'dark') return m;
-            return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-        }}
-        function applyTheme() {{
-            var t = resolvedTheme();
-            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-            else document.documentElement.removeAttribute('data-theme');
-            var tog = document.getElementById('themeToggle');
-            if (tog) {{
-                var mode = currentThemeMode();
-                tog.querySelectorAll('span').forEach(function(el) {{
-                    el.classList.toggle('active', el.getAttribute('data-mode') === mode);
-                }});
-            }}
-        }}
-        function setTheme(mode) {{
-            if (mode === 'auto') localStorage.removeItem('themeMode');
-            else localStorage.setItem('themeMode', mode);
-            applyTheme();
-        }}
-        applyTheme();
-        document.addEventListener('DOMContentLoaded', applyTheme);
-        if (window.matchMedia) {{
-            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {{
-                if (currentThemeMode() === 'auto') applyTheme();
-            }});
-        }}
-    </script>
+    <script>{theme_js}</script>
 </head>
 <body>
     <div class="container">
@@ -637,8 +539,8 @@
             }}
         }});
 
-        // Desktop Ctrl+A: only the visible lines exist in the DOM, so paint a selection
-        // over them and copy the full text from LOG_DATA.
+        // Desktop Ctrl+A: only the visible lines are in the DOM, so paint a selection
+        // over them and copy the full text from LOG_DATA
         var isDesktop = !window.matchMedia || window.matchMedia('(hover: hover) and (pointer: fine)').matches;
         var selectedAll = false;
 

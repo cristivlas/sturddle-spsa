@@ -6,7 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
-        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+        {theme_css}
         :root {{
             --accent-start: #667eea;
             --accent-end: #764ba2;
@@ -60,45 +60,6 @@
             justify-content: space-between;
             align-items: center;
             transition: background 1s ease;
-        }}
-        .header h1 {{
-            font-size: 18px;
-            font-weight: 700;
-        }}
-        .theme-toggle {{
-            display: inline-flex;
-            align-items: center;
-            font-size: 0;
-            line-height: 0;
-        }}
-        .theme-toggle > span {{
-            font-size: 11px;
-            padding: 4px 8px;
-            cursor: pointer;
-            border: 1px solid rgba(255,255,255,0.4);
-            border-left-width: 0;
-            color: rgba(255,255,255,0.75);
-            font-weight: 600;
-            letter-spacing: 0;
-            text-transform: none;
-            user-select: none;
-            background: rgba(0,0,0,0.18);
-            line-height: 1;
-        }}
-        .theme-toggle > span:first-child {{
-            border-left-width: 1px;
-            border-radius: 4px 0 0 4px;
-        }}
-        .theme-toggle > span:last-child {{
-            border-radius: 0 4px 4px 0;
-        }}
-        .theme-toggle > span.active {{
-            background: rgba(0,0,0,0.35);
-            color: #fff;
-        }}
-        .header-buttons {{
-            display: flex;
-            gap: 8px;
         }}
         .status-badge {{
             background: rgba(0,0,0,0.25);
@@ -329,67 +290,7 @@
             }} catch(e) {{}}
         }})();
     </script>
-    <!-- time-of-day theme, same in all three templates -->
-    <script>
-        var forceHour = null;
-        function applyTimeTheme() {{
-            var h = (forceHour !== null) ? forceHour : new Date().getHours();
-            var s, e;
-            if      (h >= 6  && h < 12) {{ s = '#5ba0b5'; e = '#82c4d8'; }}
-            else if (h >= 12 && h < 18) {{ s = '#667eea'; e = '#764ba2'; }}
-            else if (h >= 18 && h < 22) {{ s = '#c0766d'; e = '#8e6399'; }}
-            else                        {{ s = '#3d4f7c'; e = '#1a1a2e'; }}
-            document.documentElement.style.setProperty('--accent-start', s);
-            document.documentElement.style.setProperty('--accent-end', e);
-        }}
-        applyTimeTheme();
-        setInterval(applyTimeTheme, 3600000);
-        // Shift+T cycles the time-of-day theme (debug)
-        document.addEventListener('keydown', function(ev) {{
-            if (ev.key !== 'T' || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-            var t = ev.target;
-            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-            var cycle = [null, 6, 12, 18, 0];
-            var i = cycle.indexOf(forceHour);
-            forceHour = cycle[(i + 1) % cycle.length];
-            console.log('[theme] forceHour =', forceHour);
-            applyTimeTheme();
-            ev.preventDefault();
-        }});
-
-        // dark mode: auto, light or dark
-        function currentThemeMode() {{ return localStorage.getItem('themeMode') || 'auto'; }}
-        function resolvedTheme() {{
-            var m = currentThemeMode();
-            if (m === 'light' || m === 'dark') return m;
-            return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-        }}
-        function applyTheme() {{
-            var t = resolvedTheme();
-            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-            else document.documentElement.removeAttribute('data-theme');
-            var tog = document.getElementById('themeToggle');
-            if (tog) {{
-                var mode = currentThemeMode();
-                tog.querySelectorAll('span').forEach(function(el) {{
-                    el.classList.toggle('active', el.getAttribute('data-mode') === mode);
-                }});
-            }}
-            if (typeof applyChartTheme === 'function') applyChartTheme();
-        }}
-        function setTheme(mode) {{
-            if (mode === 'auto') localStorage.removeItem('themeMode');
-            else localStorage.setItem('themeMode', mode);
-            applyTheme();
-        }}
-        applyTheme();
-        document.addEventListener('DOMContentLoaded', applyTheme);
-        if (window.matchMedia) {{
-            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {{
-                if (currentThemeMode() === 'auto') applyTheme();
-            }});
-        }}
-    </script>
+    <script>{theme_js}</script>
 </head>
 <body>
     <div class="container">
@@ -798,8 +699,8 @@
                     (_origData[name] || []).forEach(function(pt) {{ if (pt.y != null) {{ var v = denorm(pt.y, range[0], range[1]); if (v < lo) lo = v; if (v > hi) hi = v; }} }});
                     return [lo, hi];
                 }}
-                // Stats over the zoom window, in engine units when the range is known.
-                // Cached since zoom dragging calls this on every pointermove.
+                // window stats, in engine units when the range is known
+                // cached, zoom drag calls this on every pointermove
                 var _wsCache = {{ k: null, v: null }};
                 function _windowStats(name, fromIdx, toIdx) {{
                     var key = name + '|' + fromIdx + '|' + toIdx;
@@ -857,8 +758,8 @@
                     var scale = range ? (range[1] - range[0]) : ir;
                     return labels.map(function(k) {{ return {{x: k, y: Math.max(_spsaC / Math.pow(k + 1, _spsaGamma) * scale, 1.0)}}; }});
                 }}
-                // Conv ratio at k: σ_detrended(last 25% of [0..k]) / σ_detrended(first 25%), plus a
-                // raw/detrended "diff" series showing how much drift inflates σ. Computed once per param.
+                // conv ratio at k: detrended sd of the last 25% of [0..k] over the first 25%
+                // plus a raw/detrended diff series showing how much drift inflates sd, once per param
                 var _convCache = {{}};
                 function _convDataForParam(name) {{
                     if (_convCache[name] !== undefined) return _convCache[name];
@@ -976,7 +877,7 @@
                     ch.update();
                 }}
                 var CONV_MIN = 20;
-                // engine σ over engine width, or normalized σ over normalized width
+                // engine sd over engine width, or normalized sd over normalized width
                 function _sigmaPct(name, st) {{
                     if (!st) return null;
                     if (st.rangeKnown) {{
@@ -1054,14 +955,14 @@
                     }}
                     // resolved at draw time so theme changes apply
                     ch._sub1 = {{ text: deltaTxt, color: 'theme:text' }};
-                    // line 2: σ as % of range
+                    // line 2: sd as % of range
                     var pct = _sigmaPct(_soloParam, st);
                     if (pct != null) {{
                         var sigTxt = '\u03c3/Range: ' + pct.toFixed(1) + '%';
                         if (st.rangeKnown) sigTxt += '  (\u00b1' + _fmt(st.sigma) + ')';
                         ch._sub2 = {{ text: sigTxt, color: pct < 2 ? '#1B8A2A' : pct < 5 ? '#B86800' : '#C62828' }};
                     }} else {{ ch._sub2 = null; }}
-                    // line 3: slope per 1k iterations; |t| >= 2 is roughly p < .05, no arrow when |t| < 1
+                    // line 3: slope per 1k iterations, |t| >= 2 is about p < .05, no arrow under |t| < 1
                     if (st.slope != null) {{
                         var per1k = st.slope * 1000;
                         var at = st.tstat != null ? Math.abs(st.tstat) : 0;
@@ -1074,7 +975,7 @@
                         else                    {{ qual = '  (noise)';   color = '#999';    }}
                         ch._sub3 = {{ text: 'Slope: ' + _signed(per1k) + '/1k iter ' + arrow + qual, color: color }};
                     }} else {{ ch._sub3 = null; }}
-                    // line 4: full-run Conv ratio, ignores zoom; < 0.7 tighter, 0.7-1.0 holding, >= 1.0 wider
+                    // line 4: full-run conv ratio, ignores zoom (< 0.7 tighter, < 1.0 holding, else wider)
                     var lastIdx = _labels.length - 1;
                     var qSpan = Math.floor(_labels.length / 4);
                     var late = null;
@@ -1217,7 +1118,7 @@
                             ctx.beginPath();
                             ctx.rect(ca.left, ca.top, ca.right - ca.left, ca.bottom - ca.top);
                             ctx.clip();
-                            // ±1σ band
+                            // +/-1 sd band
                             if (st && st.sigma > 0) {{
                                 var yLo = ys.getPixelForValue(st.mean - st.sigma);
                                 var yHi = ys.getPixelForValue(st.mean + st.sigma);
@@ -1232,7 +1133,7 @@
                                 ctx.moveTo(ca.left, ym); ctx.lineTo(ca.right, ym);
                                 ctx.stroke();
                             }}
-                            // current ±cₖ bracket at the right edge
+                            // current +/- c_k bracket at the right edge
                             if (_spsaC != null && _spsaGamma != null && st) {{
                                 var ir = paramInternalRanges[_soloParam];
                                 if (ir) {{
@@ -1266,7 +1167,7 @@
                             }} else {{
                                 chart._ckLabelPos = null;
                             }}
-                            // θ₀ line
+                            // theta0 line
                             var y0 = _initialValueEng(_soloParam);
                             if (y0 != null && isFinite(y0)) {{
                                 var py0 = ys.getPixelForValue(y0);
