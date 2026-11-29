@@ -5,6 +5,10 @@ from dataclasses import dataclass, field, asdict, MISSING
 from typing import Any, Dict, Optional
 
 
+def _from_known_fields(cls, d: dict):
+    return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+
+
 @dataclass
 class Parameter:
     """Lakas-compatible tunable parameter."""
@@ -226,11 +230,6 @@ class WorkerConfig:
     cutechess_overrides: dict = field(default_factory=dict)  # tc, depth
     log_rotation: bool = True
     reference_engine: str = ""  # theta+/- play this instead of each other
-    ramdisk: bool = False  # for PyInstaller --onefile engines
-    ramdisk_drive: str = ""  # empty = auto-select
-    auto_install_imdisk: bool = True
-    ramdisk_size: int = 0  # MB, 0 = estimate
-    ramdisk_decompression: float = 2.6
     max_forfeit_pct: float = 0.05  # 0 = disabled
     max_retries: int = 3  # consecutive errors, 0 = unlimited
 
@@ -238,7 +237,7 @@ class WorkerConfig:
     def from_json(cls, path: str) -> "WorkerConfig":
         with open(path) as f:
             d = json.load(f)
-        return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+        return _from_known_fields(cls, d)
 
 
 @dataclass
@@ -255,7 +254,7 @@ class WorkItem:
 
     @classmethod
     def from_dict(cls, d: dict) -> "WorkItem":
-        return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+        return _from_known_fields(cls, d)
 
 
 @dataclass
@@ -283,4 +282,4 @@ class WorkResult:
 
     @classmethod
     def from_dict(cls, d: dict) -> "WorkResult":
-        return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+        return _from_known_fields(cls, d)

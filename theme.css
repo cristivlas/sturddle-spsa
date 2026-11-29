@@ -1,0 +1,40 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+.header h1 {
+    font-size: 18px;
+    font-weight: 700;
+}
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0;
+    line-height: 0;
+}
+.theme-toggle > span {
+    font-size: 11px;
+    padding: 4px 8px;
+    cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.4);
+    border-left-width: 0;
+    color: rgba(255,255,255,0.75);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    user-select: none;
+    background: rgba(0,0,0,0.18);
+    line-height: 1;
+}
+.theme-toggle > span:first-child {
+    border-left-width: 1px;
+    border-radius: 4px 0 0 4px;
+}
+.theme-toggle > span:last-child {
+    border-radius: 0 4px 4px 0;
+}
+.theme-toggle > span.active {
+    background: rgba(0,0,0,0.35);
+    color: #fff;
+}
+.header-buttons {
+    display: flex;
+    gap: 8px;
+}

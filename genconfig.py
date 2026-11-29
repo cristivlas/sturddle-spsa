@@ -36,6 +36,8 @@ CHECK_OUTLIER_RATIO = 5.0
 CHECK_MIN_PERT_PCT = 5.0
 CHECK_SAFETY_PAD = 1.2
 
+WINDOWS = sysconfig.get_platform().startswith('win')
+
 
 def physical_cpu_count():
     try:
@@ -74,8 +76,7 @@ def abspath(path):
 
 
 def find_game_runner():
-    windows = sysconfig.get_platform().startswith('win')
-    binary = 'fastchess.exe' if windows else 'fastchess'
+    binary = 'fastchess.exe' if WINDOWS else 'fastchess'
     path = shutil.which('fastchess')
     if path:
         print(f'  Found fastchess in PATH: {path}')
@@ -108,8 +109,7 @@ def parse_version():
 
 def resolve_native_engine():
     version = parse_version()
-    windows = sysconfig.get_platform().startswith('win')
-    name = f'sturddle-{version}.exe' if windows else f'sturddle-{version}'
+    name = f'sturddle-{version}.exe' if WINDOWS else f'sturddle-{version}'
     path = os.path.join(root_path(), 'dist', 'native', name)
     if not os.path.isfile(path):
         print(f'Error: Native engine not found: {path}', file=sys.stderr)
@@ -127,8 +127,7 @@ def resolve_engine(value):
             sys.exit(1)
         return abspath(path)
     dist_dir = os.path.join(root_path(), 'dist')
-    windows = sysconfig.get_platform().startswith('win')
-    if windows:
+    if WINDOWS:
         name = f'sturddle-{value}.exe'
     else:
         name = f'sturddle-{value}-Linux-{platform.machine()}'
@@ -137,25 +136,6 @@ def resolve_engine(value):
         print(f'Error: Engine not found: {path}', file=sys.stderr)
         sys.exit(1)
     return abspath(path)
-
-
-_PYI_MAGIC = b'MEI\x0c\x0b\x0a\x0b\x0e'
-
-
-def is_pyinstaller_onefile(path: str) -> bool:
-    """Scan the tail of the binary for the PyInstaller CArchive cookie."""
-    if not path or not os.path.isfile(path):
-        return False
-    if path.lower().endswith(('.py', '.bat', '.cmd', '.sh')):
-        return False
-    try:
-        size = os.path.getsize(path)
-        chunk = min(size, 4 * 1024 * 1024)
-        with open(path, 'rb') as f:
-            f.seek(size - chunk)
-            return _PYI_MAGIC in f.read(chunk)
-    except OSError:
-        return False
 
 
 def _build_tune_params(tune_arg):
@@ -371,9 +351,6 @@ def main():
         }
         if args.ref:
             worker_config['reference_engine'] = resolve_engine(args.ref)
-
-        if is_pyinstaller_onefile(engine_cmd) or is_pyinstaller_onefile(worker_config.get('reference_engine', '')):
-            worker_config['ramdisk'] = True
 
         worker_path = os.path.join(project_dir, 'worker.json')
         with open(worker_path, 'w') as f:

@@ -6,7 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
-        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+        {theme_css}
         :root {{
             --accent-start: #667eea;
             --accent-end: #764ba2;
@@ -103,45 +103,6 @@
             justify-content: space-between;
             align-items: center;
             transition: background 1s ease;
-        }}
-        .header h1 {{
-            font-size: 18px;
-            font-weight: 700;
-        }}
-        .theme-toggle {{
-            display: inline-flex;
-            align-items: center;
-            font-size: 0;
-            line-height: 0;
-        }}
-        .theme-toggle > span {{
-            font-size: 11px;
-            padding: 4px 8px;
-            cursor: pointer;
-            border: 1px solid rgba(255,255,255,0.4);
-            border-left-width: 0;
-            color: rgba(255,255,255,0.75);
-            font-weight: 600;
-            letter-spacing: 0;
-            text-transform: none;
-            user-select: none;
-            background: rgba(0,0,0,0.18);
-            line-height: 1;
-        }}
-        .theme-toggle > span:first-child {{
-            border-left-width: 1px;
-            border-radius: 4px 0 0 4px;
-        }}
-        .theme-toggle > span:last-child {{
-            border-radius: 0 4px 4px 0;
-        }}
-        .theme-toggle > span.active {{
-            background: rgba(0,0,0,0.35);
-            color: #fff;
-        }}
-        .header-buttons {{
-            display: flex;
-            gap: 8px;
         }}
         .status-badge {{
             background: rgba(0,0,0,0.25);
@@ -650,69 +611,7 @@
             z-index: 5;
         }}
     </style>
-    <!-- time-of-day theme, same in all three templates -->
-    <script>
-        var forceHour = null;
-        function applyTimeTheme() {{
-            var h = (forceHour !== null) ? forceHour : new Date().getHours();
-            var s, e;
-            if      (h >= 6  && h < 12) {{ s = '#5ba0b5'; e = '#82c4d8'; }}
-            else if (h >= 12 && h < 18) {{ s = '#667eea'; e = '#764ba2'; }}
-            else if (h >= 18 && h < 22) {{ s = '#c0766d'; e = '#8e6399'; }}
-            else                        {{ s = '#3d4f7c'; e = '#1a1a2e'; }}
-            document.documentElement.style.setProperty('--accent-start', s);
-            document.documentElement.style.setProperty('--accent-end', e);
-            if (typeof setThetaView === 'function') setThetaView(thetaViewMode);
-            if (typeof updateLegendBtn === 'function') updateLegendBtn();
-        }}
-        applyTimeTheme();
-        setInterval(applyTimeTheme, 3600000);
-        // Shift+T cycles the time-of-day theme (debug)
-        document.addEventListener('keydown', function(ev) {{
-            if (ev.key !== 'T' || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-            var t = ev.target;
-            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-            var cycle = [null, 6, 12, 18, 0];
-            var i = cycle.indexOf(forceHour);
-            forceHour = cycle[(i + 1) % cycle.length];
-            console.log('[theme] forceHour =', forceHour);
-            applyTimeTheme();
-            ev.preventDefault();
-        }});
-
-        // dark mode: auto, light or dark
-        function currentThemeMode() {{ return localStorage.getItem('themeMode') || 'auto'; }}
-        function resolvedTheme() {{
-            var m = currentThemeMode();
-            if (m === 'light' || m === 'dark') return m;
-            return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-        }}
-        function applyTheme() {{
-            var t = resolvedTheme();
-            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-            else document.documentElement.removeAttribute('data-theme');
-            var tog = document.getElementById('themeToggle');
-            if (tog) {{
-                var mode = currentThemeMode();
-                tog.querySelectorAll('span').forEach(function(el) {{
-                    el.classList.toggle('active', el.getAttribute('data-mode') === mode);
-                }});
-            }}
-            if (typeof applyChartTheme === 'function') applyChartTheme();
-        }}
-        function setTheme(mode) {{
-            if (mode === 'auto') localStorage.removeItem('themeMode');
-            else localStorage.setItem('themeMode', mode);
-            applyTheme();
-        }}
-        applyTheme();
-        document.addEventListener('DOMContentLoaded', applyTheme);
-        if (window.matchMedia) {{
-            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {{
-                if (currentThemeMode() === 'auto') applyTheme();
-            }});
-        }}
-    </script>
+    <script>{theme_js}</script>
 </head>
 <body>
     <div class="container">
@@ -892,7 +791,7 @@
         var paramTints = {{}};
         var hiddenParams = new Set();
 
-        // Persist the legend filter, keyed by _groupKey since grouped-mode labels can be renamed.
+        // keyed by _groupKey, grouped labels can be renamed
         function hiddenStoreKey() {{
             return groupedMode ? 'dashHiddenGroups' : 'dashHiddenParams';
         }}
@@ -913,7 +812,7 @@
         var paramRanges = {{}};
         var paramConfig = {{}};  // from /config
 
-        // Parameter.denormalize() in config.py; val is returned as is until /config arrives.
+        // same as Parameter.denormalize in config.py, raw val until /config arrives
         function denormalizeToEngine(name, val) {{
             if (typeof val !== 'number') return val;
             var p = paramConfig[name];
@@ -978,8 +877,7 @@
         function convColor(pct) {{
             return pct < CONV_THRESHOLDS[0] ? CONV_COLORS[0] : pct < CONV_THRESHOLDS[1] ? CONV_COLORS[1] : CONV_COLORS[2];
         }}
-        // Theta is strongly autocorrelated, which inflates t: use it only as a gate
-        // and grade the drift by magnitude, like the StdDev column.
+        // theta is autocorrelated so t runs high, only gate on it and grade by magnitude
         function trendColor(trendPct, t) {{
             if (Math.abs(t) < 2) return CONV_COLORS[0];
             return convColor(Math.abs(trendPct));
@@ -1009,7 +907,7 @@
             var se = (n > 2 && sxx > 0) ? Math.sqrt(ssRes / (n - 2) / sxx) : 0;
             var tstat = se > 0 ? slope / se : 0;
             var trendPct = range > 0 ? slope * n / range * 100 : 0;  // % of range per window
-            // detrended σ is jitter only, drift goes in the Trend column
+            // detrended sd is jitter only, drift goes in the Trend column
             var residSd = Math.sqrt(ssRes / n);
             return {{ stddev: residSd, range: range, pct: range > 0 ? (residSd / range * 100) : 0,
                      window: n, trend: trendPct, trendAbs: Math.abs(trendPct), tstat: tstat,
@@ -1475,8 +1373,7 @@
                 ? 'background: rgba(242, 142, 44, ' + alpha + ');'
                 : 'background: rgba(78, 121, 167, ' + alpha + ');';
         }}
-        // Pinned iteration, null = latest recorded. Always rendered from historyWindow,
-        // never from the live currentTheta.
+        // pinned iteration, null = latest, always drawn from historyWindow
         var pstPinnedIter = null;
         var pstSkeletonKey = '';
 
@@ -1520,7 +1417,7 @@
             var wrap = document.getElementById('pstHeatmapsWrap');
             var root = document.getElementById('pstHeatmapsInline');
             if (!root || !wrap) return;
-            // pinned or latest snapshot, live theta without history; both normalized
+            // pinned or latest snapshot, or live theta without history, all normalized
             var pinnedTheta = pstGetPinnedTheta();
             var theta = pinnedTheta || currentThetaInternal;
             var pieces = detectPstPieces(theta);

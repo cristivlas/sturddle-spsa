@@ -28,14 +28,12 @@ GRADING_ADJUST_RE = re.compile(r'ADJUST_(\d+)_(PAWN|KNIGHT|BISHOP|ROOK|QUEEN)$')
 
 
 def denormalize(param, theta_val):
+    engine_val = param.denormalize(theta_val)
     if param.is_normalized:
         lo, hi = param.original_lower, param.original_upper
-        engine_val = int(round((theta_val + 1) * (hi - lo) / 2 + lo))
         logging.info(f"  {param.name}: theta={theta_val:+.4f} -> engine={engine_val} (normalized from [{lo}, {hi}])")
-        return engine_val
-
-    engine_val = int(round(theta_val))
-    logging.info(f"  {param.name}: theta={theta_val} -> engine={engine_val}")
+    else:
+        logging.info(f"  {param.name}: theta={theta_val} -> engine={engine_val}")
     return engine_val
 
 
@@ -71,11 +69,7 @@ DRY_RUN = False
 
 
 def _to_engine(param, theta_val):
-    """denormalize() without logging."""
-    if param is not None and getattr(param, 'is_normalized', False):
-        lo, hi = param.original_lower, param.original_upper
-        return int(round((theta_val + 1) * (hi - lo) / 2 + lo))
-    return int(round(theta_val))
+    return param.denormalize(theta_val) if param else int(round(theta_val))
 
 
 def compute_param_drifts(state, tuning):

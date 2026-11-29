@@ -9,7 +9,6 @@ Usage:
 import argparse
 import json
 import logging
-import logging.handlers
 import math
 import mimetypes
 import os
@@ -25,6 +24,7 @@ from socketserver import ThreadingMixIn
 from pathlib import Path
 
 from config import TuningConfig, WorkItem, WorkResult
+from logutil import setup_logging
 from spsa import SPSAOptimizer, SPSAState
 
 VERSION = "1.2.2"
@@ -940,6 +940,8 @@ class CoordinatorState:
 class CoordinatorHandler(BaseHTTPRequestHandler):
     coordinator: CoordinatorState  # set before the server starts
     chart_js: str = ""
+    theme_css: str = ""
+    theme_js: str = ""
     static_dir: str = ""
 
     def log_message(self, format, *args):
@@ -1013,6 +1015,8 @@ class CoordinatorHandler(BaseHTTPRequestHandler):
         )
         return dashboard_template.format(
             version=VERSION,
+            theme_css=self.theme_css,
+            theme_js=self.theme_js,
             chart_js=self.chart_js,
             status_color=status_color,
             status_text=status_text,
@@ -1057,6 +1061,8 @@ class CoordinatorHandler(BaseHTTPRequestHandler):
 
         return template.format(
             version=VERSION,
+            theme_css=self.theme_css,
+            theme_js=self.theme_js,
             chart_js=self.chart_js,
             history_json=history_json,
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -1097,6 +1103,8 @@ class CoordinatorHandler(BaseHTTPRequestHandler):
 
         return template.format(
             version=VERSION,
+            theme_css=self.theme_css,
+            theme_js=self.theme_js,
             log_data_json=log_data_json,
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
         )
@@ -1213,30 +1221,6 @@ class CoordinatorHandler(BaseHTTPRequestHandler):
             self.send_error(404)
 
 
-def setup_logging(log_dir: Path, debug: bool, rotate: bool):
-    log_file = log_dir / "coordinator.log"
-
-    formatter = logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-    )
-
-    if rotate:
-        file_handler = logging.handlers.TimedRotatingFileHandler(
-            log_file, when="midnight", backupCount=30,
-        )
-    else:
-        file_handler = logging.FileHandler(log_file)
-    file_handler.setFormatter(formatter)
-
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(formatter)
-
-    logger.setLevel(logging.DEBUG if debug else logging.INFO)
-    logger.addHandler(file_handler)
-    logger.addHandler(console_handler)
-
-
 def main():
     parser = argparse.ArgumentParser(description="SPSA Tuning Coordinator")
     parser.add_argument("-c", "--config", required=True, help="Path to tuning config JSON")
@@ -1258,7 +1242,7 @@ def main():
             log.unlink()
 
     logs_dir.mkdir(parents=True, exist_ok=True)
-    setup_logging(logs_dir, debug=args.debug, rotate=config.log_rotation)
+    setup_logging(logger, logs_dir / "coordinator.log", debug=args.debug, rotate=config.log_rotation)
 
     if args.clean:
         logger.info("Clean start: state and logs wiped")
@@ -1269,6 +1253,9 @@ def main():
     if chart_js_path.exists():
         with open(chart_js_path) as f:
             CoordinatorHandler.chart_js = f.read()
+
+    CoordinatorHandler.theme_css = (spsa_dir / "theme.css").read_text()
+    CoordinatorHandler.theme_js = (spsa_dir / "theme.js").read_text()
 
     if getattr(config, "static_dir", ""):
         CoordinatorHandler.static_dir = config.static_dir
