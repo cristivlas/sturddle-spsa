@@ -26,11 +26,6 @@ import urllib.request
 from pathlib import Path
 
 from config import WorkerConfig, WorkItem
-from ramdisk import (
-    estimate_ramdisk_mb, create_ramdisk, remove_ramdisk,
-    find_existing_ramdisk, normalize_drive, write_marker,
-    find_free_drive, is_script,
-)
 
 logger = logging.getLogger("worker")
 
@@ -51,10 +46,6 @@ _shutdown_requested = False   # operator chose "wait", or SIGTERM
 _cutechess_debug = False
 _managed_mode = False         # launcher owns the Ctrl+C prompt
 _tool_label = "cutechess-cli"
-
-_ramdisk_mount = ""
-_ramdisk_owned = False  # created by this worker
-
 
 def _get_numa_node() -> int:
     """Return the NUMA node of the current process, or -1 if unavailable."""
@@ -82,88 +73,6 @@ def _wrap_numactl(cmd: list) -> list:
         else:
             _numactl_prefix = ["numactl", f"--cpunodebind={node}", f"--membind={node}"]
     return _numactl_prefix + cmd
-
-
-def _needs_ramdisk(worker_config):
-    if not worker_config.ramdisk:
-        return False
-    engines = [worker_config.engine]
-    if worker_config.reference_engine:
-        engines.append(worker_config.reference_engine)
-    return any(not is_script(e) for e in engines)
-
-
-def setup_ramdisk(worker_config) -> str:
-    """RAM disk for engine temp files: drive root on Windows, /dev/shm dir on Linux, "" if not needed."""
-    global _ramdisk_mount, _ramdisk_owned
-    if not _needs_ramdisk(worker_config):
-        return ""
-
-    if sys.platform == "win32":
-        size_mb = worker_config.ramdisk_size
-        if size_mb <= 0:
-            engine2 = worker_config.reference_engine or worker_config.engine
-            size_mb = estimate_ramdisk_mb(worker_config.engine, engine2, worker_config.concurrency, worker_config.ramdisk_decompression)
-        # left over from a crash
-        drive = find_existing_ramdisk()
-        if drive:
-            drive_root = drive + os.sep
-            _ramdisk_mount = drive_root
-            write_marker(drive_root)
-            return drive_root
-        if worker_config.ramdisk_drive:
-            drive = normalize_drive(worker_config.ramdisk_drive)
-            drive_root = drive + os.sep
-            if os.path.exists(drive_root):
-                logger.info("Using pre-existing drive %s (externally managed)", drive)
-                _ramdisk_mount = drive_root
-                return drive_root
-        else:
-            drive = find_free_drive()
-            if not drive:
-                raise RuntimeError("No free drive letters available for RAM disk")
-        drive_root = create_ramdisk(size_mb, drive, auto_install=worker_config.auto_install_imdisk)
-        _ramdisk_mount = drive_root
-        _ramdisk_owned = True
-        return drive_root
-    else:
-        # per-worker dir so co-located workers don't race on teardown
-        if not os.path.isdir("/dev/shm"):
-            raise RuntimeError("/dev/shm not available")
-        suffix = worker_config.name or platform.node()
-        mount = f"/dev/shm/spsa_temp_{suffix}"
-        os.makedirs(mount, exist_ok=True)
-        logger.info("Using /dev/shm for engine temp: %s", mount)
-        _ramdisk_mount = mount
-        return mount
-
-
-def teardown_ramdisk(worker_config):
-    global _ramdisk_mount, _ramdisk_owned
-    if not _ramdisk_mount:
-        return
-    if sys.platform == "win32":
-        if _ramdisk_owned:
-            remove_ramdisk(_ramdisk_mount.rstrip("\\/"))
-        else:
-            logger.info("RAM disk %s was not created by this worker, skipping teardown", _ramdisk_mount)
-    else:
-        logger.info("Cleaning up %s", _ramdisk_mount)
-        shutil.rmtree(_ramdisk_mount, ignore_errors=True)
-    _ramdisk_mount = ""
-    _ramdisk_owned = False
-
-
-def _make_temp_env(worker_config) -> dict:
-    if not _ramdisk_mount:
-        return None
-    env = os.environ.copy()
-    if sys.platform == "win32":
-        env["TEMP"] = _ramdisk_mount
-        env["TMP"] = _ramdisk_mount
-    else:
-        env["TMPDIR"] = _ramdisk_mount
-    return env
 
 
 def http_get(url: str, timeout: int) -> dict:
@@ -417,9 +326,6 @@ def _run_cutechess(cmd, work, worker_config, tuning_config):
     else:
         popen_kwargs["start_new_session"] = True
 
-    temp_env = _make_temp_env(worker_config)
-    if temp_env:
-        popen_kwargs["env"] = temp_env
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **popen_kwargs)
     _current_process = proc
 
@@ -574,13 +480,6 @@ def run_games(worker_config: WorkerConfig, tuning_config: dict, work: WorkItem) 
     games_dir = Path(worker_config.games_dir)
     games_dir.mkdir(parents=True, exist_ok=True)
     pgn_file = str(games_dir / f"games-{work.iteration}.pgn").replace("\\", "/")
-
-    # KLUDGE: crashed engines leave PyInstaller _MEI* dirs behind and fill the RAM disk.
-    # Windows only, where file locks protect the dirs of co-located workers.
-    if _ramdisk_mount and sys.platform == "win32":
-        for entry in os.scandir(_ramdisk_mount):
-            if entry.is_dir() and entry.name.startswith("_MEI"):
-                shutil.rmtree(entry.path, ignore_errors=True)
 
     ref_engine = worker_config.reference_engine
 
@@ -807,11 +706,9 @@ def setup_logging(log_file: str, debug: bool, rotate: bool):
     console_handler = logging.StreamHandler()
     console_handler.setFormatter(formatter)
 
-    level = logging.DEBUG if debug else logging.INFO
-    for lg in (logger, logging.getLogger("ramdisk")):
-        lg.setLevel(level)
-        lg.addHandler(file_handler)
-        lg.addHandler(console_handler)
+    logger.setLevel(logging.DEBUG if debug else logging.INFO)
+    logger.addHandler(file_handler)
+    logger.addHandler(console_handler)
 
 
 def main():
@@ -853,13 +750,7 @@ def main():
         fmt = config.book_format or Path(config.opening_book).suffix.lower().lstrip(".") or "pgn"
         logger.info("Opening book: %s (%s)", config.opening_book, fmt)
 
-    ramdisk_path = setup_ramdisk(config)
-    if ramdisk_path:
-        logger.info("Engine temp dir: %s", ramdisk_path)
-    try:
-        worker_loop(config)
-    finally:
-        teardown_ramdisk(config)
+    worker_loop(config)
 
 
 if __name__ == "__main__":

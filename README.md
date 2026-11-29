@@ -188,29 +188,8 @@ Events. `/charts` has the full history and `/logs` the coordinator log.
 | `log_rotation` | Daily log rotation, 30 days kept | `true` |
 | `name` | Worker identity reported to coordinator; defaults to hostname if empty | `""` |
 | `reference_engine` | Path to a fixed reference engine for reference mode (see below); empty = standard mode | `""` |
-| `ramdisk` | RAM disk for PyInstaller temp extraction (see below); genconfig turns it on for `--onefile` engines | `false` |
-| `ramdisk_drive` | Override drive letter for RAM disk (e.g. `"R:"`); empty = auto-select | `""` |
-| `auto_install_imdisk` | Auto-download and install ImDisk on Windows if not found; set `false` to manage manually | `true` |
-| `ramdisk_size` | Override RAM disk size in MB (0 = auto-estimate from engine sizes and concurrency) | `0` |
-| `ramdisk_decompression` | PyInstaller decompression multiplier for size estimation | `2.6` |
 | `max_forfeit_pct` | Max fraction of games that can be time forfeits before discarding the chunk (0 = disabled) | `0.05` |
 | `max_retries` | Max consecutive retryable errors before the worker gives up (0 = unlimited) | `3` |
-
-### RAM Disk
-
-PyInstaller `--onefile` engines unpack themselves into a temp directory on every
-start, which at high concurrency hammers the disk. With `ramdisk` on, the worker
-points the engines' temp directory at a RAM disk.
-
-**Windows**: an [ImDisk](https://sourceforge.net/projects/imdisk-toolkit/) NTFS disk,
-sized from the engine binaries and concurrency. ImDisk is downloaded and installed on
-first use; installing and formatting each need a UAC prompt. The disk is removed on
-clean shutdown; after a crash, a marker file lets the next run reuse it.
-
-**Linux**: a directory under `/dev/shm`.
-
-Not used when the engines are `.py` scripts. `ramdisk.py` can also create, clean and
-remove the disk by hand.
 
 ### Reference Mode
 

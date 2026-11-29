@@ -226,11 +226,6 @@ class WorkerConfig:
     cutechess_overrides: dict = field(default_factory=dict)  # tc, depth
     log_rotation: bool = True
     reference_engine: str = ""  # theta+/- play this instead of each other
-    ramdisk: bool = False  # for PyInstaller --onefile engines
-    ramdisk_drive: str = ""  # empty = auto-select
-    auto_install_imdisk: bool = True
-    ramdisk_size: int = 0  # MB, 0 = estimate
-    ramdisk_decompression: float = 2.6
     max_forfeit_pct: float = 0.05  # 0 = disabled
     max_retries: int = 3  # consecutive errors, 0 = unlimited
 
