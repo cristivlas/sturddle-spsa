@@ -11,7 +11,6 @@ import ctypes
 import math
 import json
 import logging
-import logging.handlers
 import os
 import platform
 import re
@@ -26,6 +25,7 @@ import urllib.request
 from pathlib import Path
 
 from config import WorkerConfig, WorkItem
+from logutil import setup_logging
 
 logger = logging.getLogger("worker")
 
@@ -689,28 +689,6 @@ def _install_managed_signals():
     signal.signal(signal.SIGTERM, _term_handler)
 
 
-def setup_logging(log_file: str, debug: bool, rotate: bool):
-    formatter = logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-    )
-
-    if rotate:
-        file_handler = logging.handlers.TimedRotatingFileHandler(
-            log_file, when="midnight", backupCount=30,
-        )
-    else:
-        file_handler = logging.FileHandler(log_file)
-    file_handler.setFormatter(formatter)
-
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(formatter)
-
-    logger.setLevel(logging.DEBUG if debug else logging.INFO)
-    logger.addHandler(file_handler)
-    logger.addHandler(console_handler)
-
-
 def main():
     parser = argparse.ArgumentParser(description="SPSA Tuning Worker")
     parser.add_argument("-c", "--config", required=True, help="Path to worker config JSON")
@@ -731,7 +709,7 @@ def main():
 
     global _cutechess_debug
     _cutechess_debug = args.cutechess_debug
-    setup_logging(config.log_file, debug=args.debug, rotate=config.log_rotation)
+    setup_logging(logger, config.log_file, debug=args.debug, rotate=config.log_rotation)
 
     if args.managed:
         _install_managed_signals()
